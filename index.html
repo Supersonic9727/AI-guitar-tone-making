@@ -1621,6 +1621,8 @@ function PresetInfoModal({ preset, presets, allTags, onSave, onClose }) {
   const [bank, setBank] = useState(initSlot?.bank ?? 0);   // 0 = 지정 안 함
   const [letter, setLetter] = useState(initSlot?.letter ?? 'A');
   useEscape(onClose);
+  // 바깥(어두운 배경)을 눌렀다 뗄 때만 닫음 — 입력창에서 글자를 드래그하다 바깥에서 놓아도 닫히지 않게
+  const pressedBackdrop = useRef(false);
 
   const slot = bank ? makeSlot(bank, letter) : '';
   const slotOwner = slot && presets.find(p => p.id !== preset.id && p.slot === slot);
@@ -1640,7 +1642,9 @@ function PresetInfoModal({ preset, presets, allTags, onSave, onClose }) {
   const label = 'text-xs text-gray-400 uppercase tracking-widest block mb-1.5';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-black/75 backdrop-blur-sm" onClick={e=>e.target===e.currentTarget&&onClose()}>
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-black/75 backdrop-blur-sm"
+      onPointerDown={e=>{ pressedBackdrop.current = e.target===e.currentTarget; }}
+      onClick={e=>{ if (pressedBackdrop.current && e.target===e.currentTarget) onClose(); }}>
       <div className="w-full sm:max-w-lg max-h-[92dvh] flex flex-col rounded-t-2xl sm:rounded-2xl border border-[#404040] overflow-hidden" style={{background:'#080808'}}>
         <div className="flex items-center justify-between px-5 py-3.5 border-b border-[#303030]">
           <div className="flex items-center gap-2.5">
