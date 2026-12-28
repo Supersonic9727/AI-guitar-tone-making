@@ -48,8 +48,9 @@ Valeton GP-200JR 멀티이펙터용 기타 톤 관리 웹앱. 사용자 한 명(
 - `index.html` — 앱 전체. React 18 UMD + Babel standalone이 브라우저에서 JSX를 변환. Tailwind CDN. 버전은 모두 고정(react@18.3.1 등) — 버전 범위(`react@18`)로 되돌리지 말 것
 - `gp200jrModels.js` — 기기 모델·파라미터 표 (`window.GP200JR`)
 - `genreMapper.js` — 장르 태그 → 하드웨어 룰 (`window.GenreMapper`). AI TONE은 MusicBrainz 장르 태그 사용
+- `artistTones.js` — 밴드별 고유 톤표 (`window.ArtistTones`). 검색어나 고른 MusicBrainz 아티스트 이름·별칭이 표의 `names`와 같으면 장르 룰 대신 그 체인(형식 5)을 씀. 장비 근거는 `gear`에 적고, 자료로 확인 못 한 건 '추정'이라고 적음
 - 저장: localStorage(`tonecloud.gp200jr.v1`) + 구글 로그인 시 Firestore 동기화(프리셋 단위 타임스탬프·삭제 tombstone)
-- AI TONE은 장르 기준이라 같은 장르 밴드는 같은 톤. 밴드 고유 톤은 사용자가 Claude 채팅 프로젝트에서 JSON으로 받아 IMPORT → 붙여넣기로 가져옴
+- AI TONE은 장르 기준이라 같은 장르 밴드는 같은 톤 (`artistTones.js`에 등록한 밴드만 예외). 밴드 고유 톤은 사용자가 Claude 채팅 프로젝트에서 JSON으로 받아 IMPORT → 붙여넣기로 가져옴
   - `parseImportedPresets(text, { pasted })`: 코드 블록·설명이 섞인 글에서 JSON 추출, 붙여넣기는 schema 없으면 현재 형식, 틀린 cat 은 모델 이름으로 바로잡음, 표에 없는 모델·파라미터는 경고
   - 형식 설명서는 Claude 프로젝트 자료 폴더의 "TONE CLOUD 프리셋 JSON 형식.md" — 저장 형식을 바꾸면 같이 고칠 것
   - `myTones`: AI TONE 검색 시 같은 아티스트 이름(MusicBrainz 이름·별칭)으로 저장된 프리셋을 "📌 내가 저장한 톤"으로 먼저 보여줌
@@ -57,7 +58,7 @@ Valeton GP-200JR 멀티이펙터용 기타 톤 관리 웹앱. 사용자 한 명(
   - 지금 5. 4 이하 → 5는 `OLD_RANGES`로 범위가 바뀐 값(EQ ±12→±50, Hyper EQ 포함, Spread·Gate 3 Hold/Hysteresis 0~100→새 범위)을 같은 비율로 옮김
 
 ## 작업 규칙
-- `gp200jrModels.js`·`genreMapper.js`를 바꾸면 `index.html`의 `<script src="./…js?v=N">` 숫자를 올린다 (폰 캐시 때문)
+- `gp200jrModels.js`·`genreMapper.js`·`artistTones.js`를 바꾸면 `index.html`의 `<script src="./…js?v=N">` 숫자를 올린다 (폰 캐시 때문)
 - 화면 문구와 코드 주석은 한국어, 주변 코드 스타일(짧은 함수, 인라인 Tailwind)에 맞춘다
 - 배포: `main`에 push하면 GitHub Pages가 1~2분 뒤 반영. 큰 변경은 브랜치에서 먼저
 - 테스트: 별도 테스트 코드 없음. Playwright + 로컬 npm 패키지(react, react-dom, @babel/standalone 같은 버전)로 CDN 요청을 가로채 `file://`로 띄워 확인하는 방식을 써 왔음
