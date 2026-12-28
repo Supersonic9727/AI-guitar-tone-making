@@ -17,6 +17,7 @@
     });
   </script>
   <script src="./genreMapper.js?v=6"></script>
+  <script src="./artistTones.js?v=1"></script>
   <script src="./gp200jrModels.js?v=9"></script>
   <!-- Firebase (구글 로그인 + Firestore 클라우드 동기화). 로딩에 실패해도 앱은 로컬 저장으로 동작 -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -2554,7 +2555,20 @@ function ToneCloudApp() {
   const selDbEntry = selBlock?MODEL_DB[selBlock.cat]?.models.find(m=>m.name===selBlock.model||m.id===selBlock.model):null;
   const toggleTag  = tag => setActiveTags(prev=>prev.includes(tag)?prev.filter(t=>t!==tag):[...prev,tag]);
   // 2단계 ① 태그로 톤 만들기 — artist 가 null 이면 입력어만으로 장르 판단
+  // 밴드 톤표(artistTones.js)에 있는 밴드 → 장르 룰 대신 그 밴드의 체인
+  const buildFromArtistTone = (t) => {
+    const id = `ai-${Date.now()}`;
+    const chain = sortByModule(t.chain.map((b, i) => normalizeBlock(fixBlockCat({ ...b, id: `${id}-${i}`, params: { ...b.params } }))));
+    const preset = { id, name: `${t.artist} · ${t.style}`, artist: t.artist, song: `Style: ${t.style} (밴드 톤)`, tags: uniqTags([...t.tags, 'band-tone']),
+      pickup: normalizePickup(t.pickup), rating: 0, isAI: true, schema: PARAM_SCHEMA, chain };
+    setAiNote(`${t.artist} · 밴드 톤표 → ${t.gear}`);
+    setAiCandidates(null);
+    setAiPreview(withCab(preset, false));
+  };
   const buildFromTags = (query, artist) => {
+    // 고른 아티스트가 밴드 톤표에 있으면 그 톤 (장르 버튼으로 고른 경우 artist 가 null → 장르 톤)
+    const bandTone = artist && window.ArtistTones?.find([artist.name, artist['sort-name'], ...(artist.aliases || []).map(x => x.name)]);
+    if (bandTone) { buildFromArtistTone(bandTone); return; }
     const lq = query.toLowerCase();
     // 득표수(count) 높은 태그가 그 아티스트의 대표 장르
     const tags = (artist?.tags || []).slice().sort((a, b) => b.count - a.count).map(t => t.name.toLowerCase());
@@ -2595,6 +2609,9 @@ function ToneCloudApp() {
   const handleGenerate = async () => {
     const query = aiQuery.trim();
     if (!query) return;
+    // 검색어가 밴드 톤표의 이름과 같으면 MusicBrainz 없이 바로 (한글 이름·MusicBrainz 장애에도 동작)
+    const bandTone = window.ArtistTones?.find(query);
+    if (bandTone) { setAiError(null); buildFromArtistTone(bandTone); return; }
     setAiLoading(true); setAiError(null); setAiCandidates(null);
     try {
       const url = `https://musicbrainz.org/ws/2/artist/?query=${encodeURIComponent(query)}&fmt=json&limit=5`;
