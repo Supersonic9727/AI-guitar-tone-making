@@ -47,7 +47,7 @@ $('go').addEventListener('submit', async (e) => {
     $('stop').hidden = true; $('message').textContent = '웹 보관함에 저장하는 중'; $('bar').removeAttribute('value');
     const id = `web-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, now = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 19);
     const { missed, warnings, ...pack } = meta;
-    await Cloud.put(id, { ...pack, title: $('title').value.trim(), channel: '', url: link(), folder: '', tuning: '', tempo: 0, tuning_note: '', created: now, extracted: now, source: 'web' }, bytes);
+    await Cloud.put(id, { ...pack, title: $('title').value.trim(), artist: $('artist').value.trim().replace(/\s+/g, ' '), channel: '', url: link(), folder: '', tuning: '', tempo: 0, tuning_note: '', created: now, extracted: now, source: 'web' }, bytes);
     $('result').textContent = `${meta.bars}마디를 추출했습니다`;
     $('result-note').textContent = missed ? `악보가 나온 시간 가운데 ${missed}초를 이어 붙이지 못했습니다. 빠진 마디가 있을 수 있으니 원본과 비교해 주세요.` : '빠진 구간 없이 이어졌습니다. 악보 화면에서 AI로 읽으면 재생과 GP 파일도 쓸 수 있습니다.';
     $('view').href = `./#${id}`; show('finished');
@@ -56,7 +56,7 @@ $('go').addEventListener('submit', async (e) => {
 });
 $('stop').addEventListener('click', () => { Engine.call('stop'); $('stop').hidden = true; $('message').textContent = '멈추는 중'; });
 
-const reset = () => { video = box = null; drawn = false; $('title').value = ''; $('url').value = ''; $('file').value = ''; say(''); show('source'); };
+const reset = () => { video = box = null; drawn = false; $('title').value = $('artist').value = ''; $('url').value = ''; $('file').value = ''; say(''); show('source'); };
 $('restart').addEventListener('click', reset); $('more').addEventListener('click', reset);
 $('file').addEventListener('change', () => { const f = $('file').files[0]; if (f) open(f, f.name.replace(/\.[^.]+$/, '')); });
 
@@ -89,5 +89,14 @@ else Cloud.auth.onAuthStateChanged((u) => {
   if (!Engine.canExtract) { $('notice').textContent = '이 브라우저에서는 추출할 수 없습니다. 크롬이나 엣지의 최신 버전에서 열어 주세요.'; return; }
   $('by-tab').hidden = !Engine.canRecord; $('no-tab').hidden = Engine.canRecord;
   if (!busy) show('source');
+  Cloud.songs().get().then((q) => $('artists').replaceChildren(...[...new Set(q.docs.map((d) => d.data().artist).filter(Boolean))].map((x) => new Option(x)))).catch(() => {});
+});
+$('ask').addEventListener('submit', async (e) => {
+  e.preventDefault(); const url = $('pc-url').value.trim();
+  if (!/^(https?:\/\/)?((www|m|music)\.)?(youtube\.com|youtu\.be)\/\S+$/.test(url) || url.length > 300) { $('ask-state').textContent = '유튜브 영상 링크를 넣어 주세요.'; return; }
+  e.submitter.disabled = true;
+  try { await Cloud.requests().add({ url, state: 'waiting', at: Cloud.now() }); $('pc-url').value = ''; $('ask-state').textContent = 'PC에 보냈습니다. 진행 상황은 목록 아래에서 볼 수 있습니다.'; }
+  catch (err) { $('ask-state').textContent = Cloud.explain(err); }
+  e.submitter.disabled = false;
 });
 $('in').addEventListener('click', async () => { say(''); try { await Cloud.signIn(); } catch (e) { say(Cloud.explain(e)); } });

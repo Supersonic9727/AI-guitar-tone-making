@@ -40,7 +40,7 @@ window.TabStore = (() => {
         const now = await Cloud.songs().doc(id).get({ source: 'server' });
         if (!now.exists) throw new Error('다른 곳에서 지운 악보입니다.');
         if (now.data().version !== meta.version) throw new Error('다른 기기에서 이 악보를 고쳤습니다. 이 화면을 새로 고침한 뒤 다시 고쳐 주세요.');
-        const got = await Engine.pack({ ...meta, title: now.data().title, folder: now.data().folder }, bytes, reads);
+        const got = await Engine.pack({ ...meta, title: now.data().title, artist: now.data().artist || '', folder: now.data().folder }, bytes, reads);
         await Cloud.put(id, got.meta, got.bytes);
         const kept = localStorage.getItem(old); localStorage.removeItem(old); meta = got.meta; bytes = got.bytes;
         if (dirty && kept) localStorage.setItem(draft(), kept);        // 올리는 사이에 더 고친 것은 다음 저장에 들어간다

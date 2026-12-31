@@ -45,12 +45,21 @@ window.Cloud = (() => {
   }
 
   // 내용을 먼저 다 올린 뒤에 설명을 바꾼다. 도중에 끊겨도 다른 기기에서는 예전 악보가 온전히 보인다
-  async function put(id, meta, bytes) {
+  // web은 PC 악보를 웹에서 고친 내용({title, artist, folder, at})이다. PC가 받아 적용한 것과 달라졌으면 덮지 않는다
+  async function set(id, meta, web) {
+    await db.runTransaction(async (t) => {
+      const d = await t.get(songs().doc(id)), now = d.exists && d.data().web;
+      if (((now && now.at) || 0) !== ((web && web.at) || 0)) throw Object.assign(new Error('changed'), { code: 'changed' });
+      t.set(songs().doc(id), meta);
+    });
+  }
+
+  async function put(id, meta, bytes, web) {
     const ids = partIds(meta);
     for (let n = 0; n < ids.length; n++) {
       await parts(id).doc(ids[n]).set({ data: firebase.firestore.Blob.fromUint8Array(bytes.subarray(n * PART, (n + 1) * PART)) });
     }
-    await songs().doc(id).set(meta);
+    await set(id, meta, web);
     const old = await parts(id).get({ source: 'server' });
     await Promise.all(old.docs.filter((d) => !ids.includes(d.id)).map((d) => d.ref.delete()));
   }
@@ -74,5 +83,5 @@ window.Cloud = (() => {
     return all;
   }
 
-  return { auth, db, songs, requests, signIn, signOut: () => auth.signOut(), put, remove, body, explain, now: () => firebase.firestore.FieldValue.serverTimestamp() };
+  return { auth, db, songs, requests, signIn, signOut: () => auth.signOut(), put, set, remove, body, explain, now: () => firebase.firestore.FieldValue.serverTimestamp() };
 })();

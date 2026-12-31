@@ -3,7 +3,7 @@ const Engine = (() => {
   const HERE = new URL('.', document.currentScript.src).href, GEMINI = 'https://generativelanguage.googleapis.com/v1beta';
   let worker = null, count = 0; const waiting = new Map(), hear = new Set();
   function start() {
-    worker = new Worker(HERE + 'worker.js?v=1', { type: 'module' });
+    worker = new Worker(HERE + 'worker.js?v=2', { type: 'module' });
     worker.onmessage = ({ data }) => {
       if (!data.id) { hear.forEach((f) => f(data)); return; }
       const w = waiting.get(data.id); waiting.delete(data.id);
@@ -18,7 +18,7 @@ const Engine = (() => {
 
   // 설정은 이 브라우저에만 둔다. 웹 보관함에는 올리지 않는다
   const settings = { get key() { return localStorage.getItem('gemini-key') || ''; }, get model() { return localStorage.getItem('gemini-model') || ''; },
-    save(key, model) { localStorage.setItem('gemini-key', key); localStorage.setItem('gemini-model', model); }, clear() { localStorage.removeItem('gemini-key'); localStorage.removeItem('gemini-model'); } };
+    save(key, model) { localStorage.setItem('gemini-key', key); localStorage.setItem('gemini-model', model); }, clear() { localStorage.removeItem('gemini-key'); localStorage.removeItem('gemini-model'); localStorage.removeItem('gemini-ok'); } };
   const base = () => (location.hostname === 'localhost' && localStorage.getItem('gemini-base')) || GEMINI;       // 내 PC에서 시험할 때만 바꿀 수 있다
   async function models(key) {
     let res, data;
@@ -29,6 +29,16 @@ const Engine = (() => {
     // 빠르고 값싼 계열(neon, flash)의 새 버전을 먼저 권한다
     const rank = (m) => (/neon|flash/.test(m.id) ? 100 : 0) - (/lite|preview|exp/.test(m.id) ? 30 : 0) + (parseFloat((m.id.match(/\d+(\.\d+)?/) || [0])[0]) || 0);
     return list.sort((a, b) => rank(b) - rank(a));
+  }
+
+  // 실제로 한 번 물어봐서 판독에 쓸 수 있는지 본다
+  async function test(key, model) {
+    let res, data;
+    try { res = await fetch(`${base()}/models/${encodeURIComponent(model)}:generateContent`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'Reply with the JSON {"ok":true}' }] }], generationConfig: { responseMimeType: 'application/json' } }), signal: AbortSignal.timeout(60000) }); data = await res.json(); }
+    catch { throw new Error('키는 저장했지만 AI가 제때 답하지 않았습니다. 잠시 뒤 "다시 확인"을 눌러 주세요.'); }
+    if (res.ok && (data.candidates?.[0]?.content?.parts || []).some((p) => p.text)) return;
+    throw new Error(res.status === 429 ? '키는 맞지만 이 모델의 사용 한도에 걸렸습니다. 다른 모델을 고르거나 나중에 다시 확인해 주세요.'
+      : res.status === 403 ? '키는 맞지만 이 모델을 쓸 권한이 없습니다. 다른 모델을 골라 주세요.' : res.status === 404 ? '이 키로는 쓸 수 없는 모델입니다. 다른 모델을 골라 주세요.' : `키는 저장했지만 AI가 답하지 못했습니다(${res.status}). 다른 모델을 고르거나 잠시 뒤 다시 확인해 주세요.`);
   }
 
   let player = null;
@@ -82,5 +92,5 @@ const Engine = (() => {
       return new Blob([output.target.buffer], { type: 'video/mp4' });
     } };
   }
-  return { call, during, settings, models, gp, read, pack, retune, record, alpha, canRecord: !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia && window.VideoEncoder), canExtract: !!(window.VideoDecoder && window.OffscreenCanvas) };
+  return { call, during, settings, models, test, gp, read, pack, retune, record, alpha, canRecord: !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia && window.VideoEncoder), canExtract: !!(window.VideoDecoder && window.OffscreenCanvas) };
 })();
