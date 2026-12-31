@@ -22,13 +22,27 @@ function drawList() {
   $('songs').replaceChildren(...found.map((s) => { const a = el('a', s.title); a.href = '#' + s.id; a.append(el('small', info(s))); return li(a); }));
 }
 
-const STATE = { waiting: 'PC를 기다리는 중', working: 'PC에서 추출하는 중' };
+const STATE = { waiting: 'PC를 기다리는 중', working: 'PC에서 처리하는 중' };
+const stateOf = (r) => STATE[r.state] || `하지 못함: ${r.message || ''}`;
+let asked = [];
 function drawAsked(docs) {
+  asked = docs;
   $('asked').replaceChildren(...docs.map((d) => {
     const r = d.data(), text = document.createElement('div'), x = el('button', '지우기');
-    text.append(String(r.url)); text.append(el('small', STATE[r.state] || `추출하지 못함: ${r.message || ''}`));
+    text.append(r.kind === 'read' ? `AI 판독: ${((songs || []).find((s) => s.id === r.song) || {}).title || r.song}` : String(r.url)); text.append(el('small', stateOf(r)));
     x.addEventListener('click', () => d.ref.delete()); return li(text, x);
   }));
+  drawRead();
+}
+
+// PC에 AI 판독을 부탁하는 칸. 아직 GP가 없는 악보에만 보인다
+const TUNINGS = ['E 표준', 'D# 표준', 'D 표준', 'C# 표준', 'C 표준', 'B 표준', '드롭 D', '드롭 C#', '드롭 C', '드롭 B', '드롭 A#', '드롭 A'];
+function drawRead() {
+  $('read').hidden = !open || !!open.gp;
+  if ($('read').hidden) return;
+  const r = asked.map((d) => d.data()).find((x) => x.kind === 'read' && x.song === open.id), going = r && STATE[r.state];
+  $('read-go').disabled = !!going; $('read-state').textContent = r ? stateOf(r) : '';
+  $('tuning-note').hidden = !open.tuning_note; $('tuning-note').textContent = `영상 설명에 적힌 튜닝: ${open.tuning_note || ''}`;
 }
 
 // 줄 간격이 정한 픽셀이 되도록 모든 마디를 같은 배율로 놓는다
@@ -44,7 +58,7 @@ function resize() {
 }
 async function openSong(s) {
   if (open && open.id === s.id && open.version === s.version) { fill(s); return; }
-  close(); open = s; fill(s); $('score').replaceChildren(); $('gp').disabled = true; notice('악보를 불러오는 중');
+  close(); open = s; fill(s); $('score').replaceChildren(); $('gp').disabled = $('clean').disabled = true; notice('악보를 불러오는 중');
   try {
     const bytes = await Cloud.body(s.id, s);
     if (open !== s) return;
@@ -55,7 +69,7 @@ async function openSong(s) {
     });
     $('score').setAttribute('role', 'img'); $('score').setAttribute('aria-label', `${s.title} 악보, ${s.bars}마디`);
     $('score').replaceChildren(...images); resize(); notice('');
-    if (s.gp) { open.file = new Blob([bytes.subarray(at)], { type: 'application/octet-stream' }); $('gp').disabled = false; }
+    if (s.gp) { open.file = new Blob([bytes.subarray(at)], { type: 'application/octet-stream' }); $('gp').disabled = $('clean').disabled = false; }
   } catch (e) {
     if (open !== s) return;
     open = null; notice('');
@@ -64,12 +78,45 @@ async function openSong(s) {
   }
 }
 function fill(s) {
+  drawRead(); $('clean').hidden = !s.gp;
   $('title').textContent = s.title; document.title = s.title;
   $('meta').textContent = [s.channel, info(s), s.tempo && `템포 ${s.tempo}`].filter(Boolean).join(' · ');
   $('gp').hidden = !s.gp; $('video').hidden = !/^https:\/\/youtu\.be\/[\w-]{11}$/.test(s.url); $('video').href = $('video').hidden ? '#' : s.url;
   $('song-error').textContent = '';
 }
-function close() { urls.forEach((u) => URL.revokeObjectURL(u)); urls = []; open = null; $('score').replaceChildren(); document.title = '내 타브 악보'; }
+function close() { endClean(); $('read').reset(); urls.forEach((u) => URL.revokeObjectURL(u)); urls = []; open = null; $('score').replaceChildren(); document.title = '내 타브 악보'; }
+
+// 깔끔한 악보: GP 내용을 새로 그리고 재생한다. 프로그램이 커서(약 3MB) 처음 누를 때만 받는다
+let api = null, loading = null;
+function endClean() {
+  if (api) { api.destroy(); api = null; }
+  $('sheet').replaceChildren(); $('sheet').hidden = $('player').hidden = true; $('score').hidden = $('size-box').hidden = false;
+  $('play').disabled = $('rewind').disabled = true; $('play').textContent = '재생'; $('speed').value = '1'; $('clean').textContent = '깔끔한 악보·재생';
+}
+const needPlayer = () => loading || (loading = new Promise((ok, no) => {
+  const s = document.createElement('script'); s.src = 'player/alphaTab.min.js'; s.onload = ok;
+  s.onerror = () => { loading = null; s.remove(); no(new Error()); }; document.head.append(s);
+}));
+async function startClean() {
+  const s = open; $('clean').disabled = true; $('player-state').textContent = '악보를 그리는 중'; $('player').hidden = false; $('song-error').textContent = '';
+  try {
+    await needPlayer(); const bytes = await s.file.arrayBuffer();
+    if (open !== s) return;
+    $('sheet').hidden = false; $('score').hidden = $('size-box').hidden = true; $('clean').textContent = '원본 그림 보기';
+    const base = new URL('player/', location.href.split('#')[0]).href, small = innerWidth < 700;
+    api = new alphaTab.AlphaTabApi($('sheet'), {
+      core: { fontDirectory: base + 'font/', scriptFile: base + 'alphaTab.min.js' },
+      display: { staveProfile: alphaTab.StaveProfile.Tab, scale: small ? .75 : .95 }, notation: { rhythmMode: alphaTab.TabRhythmMode.ShowWithBars, elements: new Map(small ? [[alphaTab.NotationElement.ScoreTitle, false]] : []) },      // 좁은 화면에서는 제목이 잘린다. 페이지 위에 이미 있다
+      player: { enablePlayer: true, soundFont: base + 'sonivox.sf3', scrollElement: document.documentElement, scrollOffsetY: -80 },
+    });
+    api.error.on(() => { $('player-state').textContent = '악보를 그리지 못했습니다.'; });
+    api.renderFinished.on(() => { $('player-state').textContent = $('play').disabled ? '소리를 준비하는 중' : ''; });
+    api.playerReady.on(() => { $('play').disabled = $('rewind').disabled = false; $('player-state').textContent = ''; });
+    api.playerStateChanged.on((e) => { $('play').textContent = e.state === 1 ? '멈춤' : '재생'; });
+    api.load(bytes);
+  } catch { if (open === s) { endClean(); $('song-error').textContent = '재생 프로그램을 받지 못했습니다. 인터넷 연결을 확인해 주세요.'; } }
+  finally { if (open === s) $('clean').disabled = false; }
+}
 
 function route() {
   if (!songs) return;
@@ -112,7 +159,20 @@ $('ask').addEventListener('submit', async (e) => {
 });
 ['find', 'folder', 'sort'].forEach((id) => $(id).addEventListener('input', drawList));
 $('size').addEventListener('input', () => { localStorage.setItem('tab-size', $('size').value); resize(); });
-$('print').addEventListener('click', () => print());
+$('print').addEventListener('click', () => (api ? api.print() : print()));
+$('clean').addEventListener('click', () => (api ? endClean() || resize() : startClean()));
+$('play').addEventListener('click', () => api && api.playPause());
+$('rewind').addEventListener('click', () => api && api.stop());
+$('speed').addEventListener('change', () => { if (api) api.playbackSpeed = Number($('speed').value); });
+$('tuning').append(...TUNINGS.map((t) => new Option(t, t)));
+$('read').addEventListener('submit', async (e) => {
+  e.preventDefault(); $('read-go').disabled = true;
+  try {
+    // 실패한 예전 부탁은 새 부탁으로 바꾼다
+    await Promise.all(asked.filter((d) => d.data().kind === 'read' && d.data().song === open.id).map((d) => d.ref.delete()));
+    await Cloud.requests().add({ kind: 'read', song: open.id, tuning: $('tuning').value, tempo: Number($('tempo').value), state: 'waiting', at: Cloud.now() });
+  } catch (err) { $('read-go').disabled = false; $('read-state').textContent = Cloud.explain(err); }
+});
 addEventListener('beforeprint', () => { printing = true; $('size').value = 9; resize(); });
 addEventListener('afterprint', () => { printing = false; resize(); });
 addEventListener('resize', () => { if (!printing) resize(); });

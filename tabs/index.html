@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>내 타브 악보</title>
-<link rel="stylesheet" href="style.css?v=1">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 <header>
@@ -46,19 +46,37 @@
     <h1 id="title"></h1>
     <p id="meta"></p>
     <div class="tools">
-      <label>크기 <input id="size" type="range" min="6" max="22" step="0.5"></label>
+      <label id="size-box">크기 <input id="size" type="range" min="6" max="22" step="0.5"></label>
+      <button id="clean" class="main">깔끔한 악보·재생</button>
       <button id="gp">GP 파일 받기</button>
       <button id="print">인쇄</button>
       <a class="button" id="video" target="_blank" rel="noopener">원본 영상</a>
     </div>
     <p id="song-error" class="error" role="alert"></p>
+    <form id="read" hidden>
+      <h2>AI 판독 부탁하기</h2>
+      <p>PC에서 AI가 악보를 읽으면 깔끔한 악보, 재생, GP 파일을 쓸 수 있습니다. 구독 중인 AI의 사용량을 씁니다.</p>
+      <p id="tuning-note" hidden></p>
+      <div class="row">
+        <label>튜닝 <select id="tuning" required><option value="">골라 주세요</option></select></label>
+        <label>템포 <input id="tempo" type="number" min="30" max="300" required placeholder="예: 185"></label>
+        <button class="main" id="read-go">PC에 부탁하기</button>
+      </div>
+      <p id="read-state" role="status"></p>
+    </form>
+    <div id="player" hidden>
+      <button class="main" id="play" disabled>재생</button><button id="rewind" disabled>처음으로</button>
+      <label>빠르기 <select id="speed"><option value=".5">50%</option><option value=".75">75%</option><option value="1" selected>100%</option></select></label>
+      <span id="player-state" role="status"></span>
+    </div>
+    <div id="sheet" hidden></div>
     <div id="score"></div>
   </section>
 </main>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js" integrity="sha384-AQ3POAMqIhwS81FrUH95ekxqBZHeP5tG2JfEL3+7GuTtfRLWnrRh32UxwzM+//A9" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js" integrity="sha384-TnlRYaR4JYz/lpaGuaiU61PjNberSA4vjLjtF+oRC/IkohkJqnWxw5EmDSOt1vA1" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js" integrity="sha384-qn4Jh88HhJA8dplNQyGjOh9OGI4izVhrfj/qIFgaKcdgOE06pXqIKGlsCILZcLAC" crossorigin="anonymous"></script>
-<script src="cloud.js?v=1"></script>
-<script src="app.js?v=1"></script>
+<script src="cloud.js?v=2"></script>
+<script src="app.js?v=2"></script>
 </body>
 </html>
