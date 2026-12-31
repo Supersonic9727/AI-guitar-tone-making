@@ -161,6 +161,7 @@ async function ask(image, note, { key, model, base, again }) {
     }
     const why = String(data.error?.message || '');
     if (res.status === 429) {
+      if (/limit: 0\b/.test(why)) return 'limit:이 모델은 무료 키로 쓸 수 없습니다. 설정에서 다른 모델을 골라 주세요. 읽은 마디는 남아 있습니다.';
       // 1분 한도면 기다렸다 다시 묻고, 하루 한도면 멈춘다
       const wait = Number((JSON.stringify(data.error?.details || '').match(/"retryDelay":"([\d.]+)s"/) || why.match(/retry in ([\d.]+)s/i) || [])[1]) || 20 * (turn + 1);
       if (/per.?day|PerDay/i.test(JSON.stringify(data.error)) || wait > 90) return 'limit:Gemini의 오늘 사용 한도를 다 썼습니다. 내일 이어서 하거나 다른 모델을 골라 주세요. 읽은 마디는 남아 있습니다.';

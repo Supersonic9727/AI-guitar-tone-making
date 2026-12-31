@@ -3,7 +3,7 @@ const Engine = (() => {
   const HERE = new URL('.', document.currentScript.src).href, GEMINI = 'https://generativelanguage.googleapis.com/v1beta';
   let worker = null, count = 0; const waiting = new Map(), hear = new Set();
   function start() {
-    worker = new Worker(HERE + 'worker.js?v=2', { type: 'module' });
+    worker = new Worker(HERE + 'worker.js?v=3', { type: 'module' });
     worker.onmessage = ({ data }) => {
       if (!data.id) { hear.forEach((f) => f(data)); return; }
       const w = waiting.get(data.id); waiting.delete(data.id);
@@ -37,7 +37,8 @@ const Engine = (() => {
     try { res = await fetch(`${base()}/models/${encodeURIComponent(model)}:generateContent`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'Reply with the JSON {"ok":true}' }] }], generationConfig: { responseMimeType: 'application/json' } }), signal: AbortSignal.timeout(60000) }); data = await res.json(); }
     catch { throw new Error('키는 저장했지만 AI가 제때 답하지 않았습니다. 잠시 뒤 "다시 확인"을 눌러 주세요.'); }
     if (res.ok && (data.candidates?.[0]?.content?.parts || []).some((p) => p.text)) return;
-    throw new Error(res.status === 429 ? '키는 맞지만 이 모델의 사용 한도에 걸렸습니다. 다른 모델을 고르거나 나중에 다시 확인해 주세요.'
+    throw new Error(res.status === 429 && /limit: 0\b/.test(data.error?.message) ? '키는 맞지만 이 모델은 무료 키로 쓸 수 없습니다. 다른 모델을 골라 주세요.'
+      : res.status === 429 ? '키는 맞지만 이 모델의 사용 한도에 걸렸습니다. 다른 모델을 고르거나 나중에 다시 확인해 주세요.'
       : res.status === 403 ? '키는 맞지만 이 모델을 쓸 권한이 없습니다. 다른 모델을 골라 주세요.' : res.status === 404 ? '이 키로는 쓸 수 없는 모델입니다. 다른 모델을 골라 주세요.' : `키는 저장했지만 AI가 답하지 못했습니다(${res.status}). 다른 모델을 고르거나 잠시 뒤 다시 확인해 주세요.`);
   }
 
