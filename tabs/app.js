@@ -4,7 +4,7 @@ let songs = null, stops = [], open = null, urls = [];
 const PIECES = ['list', 'song', 'login'];
 const show = (id) => PIECES.forEach((x) => { $(x).hidden = x !== id; });
 const notice = (text) => { $('notice').textContent = text; };
-const info = (s) => [s.folder, s.tuning, s.gp && 'GP', `${s.bars}마디`, s.extracted.slice(0, 10)].filter(Boolean).join(' · ');
+const info = (s) => [s.folder, s.tuning, s.gp && 'GP', `${s.bars}마디`, s.source === 'web' && '웹에서 추출', s.extracted.slice(0, 10)].filter(Boolean).join(' · ');
 const li = (...nodes) => { const x = document.createElement('li'); x.append(...nodes); return x; };
 const el = (tag, text) => { const x = document.createElement(tag); x.textContent = text; return x; };
 
@@ -37,11 +37,22 @@ function drawAsked(docs) {
 
 // PC에 AI 판독을 부탁하는 칸. 아직 GP가 없는 악보에만 보인다
 const TUNINGS = ['E 표준', 'D# 표준', 'D 표준', 'C# 표준', 'C 표준', 'B 표준', '드롭 D', '드롭 C#', '드롭 C', '드롭 B', '드롭 A#', '드롭 A'];
+let job = null;        // 이 기기에서 읽고 있는 악보: {id, title, message, progress}
+const isWeb = (s) => s.source === 'web';
 function drawRead() {
-  $('read').hidden = !open || !!open.gp;
+  $('read').hidden = !open || (!!open.gp && !isWeb(open));
   if ($('read').hidden) return;
-  const r = asked.map((d) => d.data()).find((x) => x.kind === 'read' && x.song === open.id), going = r && STATE[r.state];
-  $('read-go').disabled = !!going; $('read-state').textContent = r ? stateOf(r) : '';
+  const r = asked.map((d) => d.data()).find((x) => x.kind === 'read' && x.song === open.id), going = r && STATE[r.state], mine = job && job.id === open.id;
+  const again = !!open.gp, left = !again && localStorage.getItem(partial(open));
+  if (again !== ($('read').parentNode === $('manage'))) { if (again) $('manage').append($('read')); else $('player').before($('read')); }     // 한 번 읽은 뒤에는 자주 쓰지 않으므로 아래 접힌 곳에 둔다
+  $('read-title').textContent = again ? '튜닝·템포 바꾸기' : 'AI로 읽기';
+  $('read-why').textContent = again ? '읽은 내용은 그대로 두고 GP 파일의 튜닝과 템포만 바꿉니다. AI는 쓰지 않습니다.' : 'AI가 악보를 읽으면 깔끔한 악보, 재생, GP 파일을 쓸 수 있습니다.';
+  $('here').textContent = again ? '바꾸기' : left ? '이어서 읽기' : '이 기기에서 읽기';
+  $('ai').hidden = again; $('here').hidden = !open.extra || !Engine.canExtract; $('here').disabled = !!job;
+  $('read-go').hidden = isWeb(open); $('read-go').disabled = !!going || !!job;
+  $('read-state').textContent = mine ? job.message : job ? `${job.title}을(를) 읽는 중입니다. 끝난 뒤에 할 수 있습니다.` : r ? stateOf(r) : failed && failed.id === open.id ? failed.message : '';
+  $('read-bar').hidden = $('read-stop').hidden = !mine; if (mine) $('read-bar').value = job.progress || 0;
+  if (again && document.activeElement !== $('tempo') && !$('tuning').value) { $('tuning').value = open.tuning; $('tempo').value = open.tempo; }
   $('tuning-note').hidden = !open.tuning_note; $('tuning-note').textContent = `영상 설명에 적힌 튜닝: ${open.tuning_note || ''}`;
 }
 
@@ -57,7 +68,7 @@ function resize() {
   [...$('score').children].forEach((img, n) => { img.style.width = `${open.widths[n] * k}px`; });
 }
 async function openSong(s) {
-  if (open && open.id === s.id && open.version === s.version) { fill(s); return; }
+  if (open && open.id === s.id && open.version === s.version) { Object.assign(open, s); fill(open); return; }
   close(); open = s; fill(s); $('score').replaceChildren(); $('gp').disabled = $('clean').disabled = true; notice('악보를 불러오는 중');
   try {
     const bytes = await Cloud.body(s.id, s);
@@ -68,8 +79,8 @@ async function openSong(s) {
       urls.push(url); img.src = url; img.alt = ''; return img;
     });
     $('score').setAttribute('role', 'img'); $('score').setAttribute('aria-label', `${s.title} 악보, ${s.bars}마디`);
-    $('score').replaceChildren(...images); resize(); notice('');
-    if (s.gp) { open.file = new Blob([bytes.subarray(at)], { type: 'application/octet-stream' }); $('gp').disabled = $('clean').disabled = false; }
+    $('score').replaceChildren(...images); resize(); notice(''); open.bytes = bytes;
+    if (s.gp) { open.file = new Blob([bytes.subarray(at, at + s.gp)], { type: 'application/octet-stream' }); $('gp').disabled = $('clean').disabled = false; }
   } catch (e) {
     if (open !== s) return;
     open = null; notice('');
@@ -83,6 +94,9 @@ function fill(s) {
   $('meta').textContent = [s.channel, info(s), s.tempo && `템포 ${s.tempo}`].filter(Boolean).join(' · ');
   $('gp').hidden = !s.gp; $('video').hidden = !/^https:\/\/youtu\.be\/[\w-]{11}$/.test(s.url); $('video').href = $('video').hidden ? '#' : s.url;
   $('song-error').textContent = '';
+  $('edit').hidden = !s.gp || !s.extra || !Engine.canExtract; $('edit').textContent = isWeb(s) ? '고치기' : '사본을 만들어 고치기';
+  $('check').hidden = !(isWeb(s) && s.gp && s.check); $('check').textContent = `AI가 읽은 결과 가운데 ${s.check}마디는 원본과 비교해 확인해 주세요. "고치기"에서 볼 수 있습니다.`;
+  $('manage').hidden = !isWeb(s); $('new-title').value = s.title; $('new-folder').value = s.folder;
 }
 function close() { endClean(); $('read').reset(); urls.forEach((u) => URL.revokeObjectURL(u)); urls = []; open = null; $('score').replaceChildren(); document.title = '내 타브 악보'; }
 
@@ -125,6 +139,7 @@ function route() {
 }
 
 function signedOut() {
+  if (job) Engine.call('stop').catch(() => {});
   songs = null; close(); stops.forEach((f) => f()); stops = [];
   $('out').hidden = true; notice(''); $('songs').replaceChildren(); $('asked').replaceChildren(); show('login');
 }
@@ -147,6 +162,7 @@ $('in').addEventListener('click', async () => {
 });
 $('out').addEventListener('click', async () => {
   // 함께 쓰는 기기에 악보가 남지 않도록 저장해 둔 내용도 지운다
+  Engine.settings.clear(); Object.keys(localStorage).filter((k) => /^(read|edit)-/.test(k)).forEach((k) => localStorage.removeItem(k));
   await Cloud.signOut(); await Cloud.db.terminate(); await Cloud.db.clearPersistence().catch(() => {}); location.hash = ''; location.reload();
 });
 $('ask').addEventListener('submit', async (e) => {
@@ -165,13 +181,75 @@ $('play').addEventListener('click', () => api && api.playPause());
 $('rewind').addEventListener('click', () => api && api.stop());
 $('speed').addEventListener('change', () => { if (api) api.playbackSpeed = Number($('speed').value); });
 $('tuning').append(...TUNINGS.map((t) => new Option(t, t)));
-$('read').addEventListener('submit', async (e) => {
-  e.preventDefault(); $('read-go').disabled = true;
+$('read-go').addEventListener('click', async () => {
+  if (!$('read').reportValidity()) return;
+  $('read-go').disabled = true;
   try {
     // 실패한 예전 부탁은 새 부탁으로 바꾼다
     await Promise.all(asked.filter((d) => d.data().kind === 'read' && d.data().song === open.id).map((d) => d.ref.delete()));
     await Cloud.requests().add({ kind: 'read', song: open.id, tuning: $('tuning').value, tempo: Number($('tempo').value), state: 'waiting', at: Cloud.now() });
   } catch (err) { $('read-go').disabled = false; $('read-state').textContent = Cloud.explain(err); }
+});
+// 이 기기에서 읽기: 웹 보관함에 있는 그림을 Gemini에 보내 읽고, GP까지 만들어 다시 저장한다
+const partial = (s) => `read-${s.id}-${s.version}`;
+let failed = null;
+const webId = () => `web-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+// PC에서 만든 악보는 PC가 다시 올리면 덮이므로, 웹에서 바꾼 것은 따로 저장한다
+const target = (s) => isWeb(s) ? { id: s.id, extra: {} } : { id: webId(), extra: { source: 'web', title: `${s.title} (웹)`.slice(0, 200) } };
+const plain = ({ id, bytes, file, ...meta }) => meta;
+$('read').addEventListener('submit', async (e) => {
+  e.preventDefault(); const s = open; if (!s || job || !s.bytes) return;
+  const tuning = $('tuning').value, tempo = Number($('tempo').value), again = !!s.gp;
+  if (!again && !Engine.settings.key) { $('ai').open = true; $('key').focus(); $('key-state').textContent = '먼저 API 키를 넣고 "키 확인"을 눌러 주세요.'; return; }
+  job = { id: s.id, title: s.title, message: '준비하는 중', progress: 0 }; failed = null; drawRead();
+  const step = (d) => { if (d.message) job.message = d.message; if (d.note) job.message = d.note; if (d.progress != null) job.progress = d.progress; drawRead(); };
+  try {
+    const got = again ? await Engine.during(step, () => Engine.retune(plain(s), s.bytes, tuning, tempo))
+      : await Engine.during(step, () => Engine.read(plain(s), s.bytes, tuning, tempo, localStorage.getItem(partial(s)), (text) => { try { localStorage.setItem(partial(s), text); } catch { /* 저장 공간이 모자라면 이어하기만 안 된다 */ } }));
+    step({ message: '웹 보관함에 저장하는 중' });
+    const to = target(s); await Cloud.put(to.id, { ...got.meta, ...to.extra }, got.bytes); localStorage.removeItem(partial(s));
+    job = null; $('read').reset(); if (to.id !== s.id && open === s) location.hash = to.id;
+  } catch (err) { job = null; failed = { id: s.id, message: err.code ? Cloud.explain(err) : err.message }; }
+  drawRead();
+});
+$('read-stop').addEventListener('click', () => { Engine.call('stop'); job.message = '멈추는 중'; drawRead(); });
+addEventListener('beforeunload', (e) => { if (job) e.preventDefault(); });
+
+// Gemini 키는 이 브라우저에만 둔다
+function drawKey(list) {
+  const has = !!Engine.settings.key; $('model-row').hidden = !has; $('key').value = ''; $('key').placeholder = has ? '저장됨 (바꾸려면 새 키를 넣으세요)' : '';
+  $('ai-summary').textContent = has ? `Gemini 설정 (${Engine.settings.model})` : 'Gemini 설정 (키를 넣어야 합니다)';
+  if (has) { const all = list || [{ id: Engine.settings.model, name: Engine.settings.model }]; $('model').replaceChildren(...all.map((m) => new Option(m.name, m.id))); $('model').value = Engine.settings.model; }
+}
+$('key-check').addEventListener('click', async () => {
+  const key = $('key').value.trim() || Engine.settings.key; if (!key) { $('key-state').textContent = 'API 키를 넣어 주세요.'; return; }
+  $('key-check').disabled = true; $('key-state').textContent = '확인하는 중';
+  try {
+    const list = await Engine.models(key); if (!list.length) throw new Error('이 키로 쓸 수 있는 모델이 없습니다.');
+    Engine.settings.save(key, list.some((m) => m.id === Engine.settings.model) ? Engine.settings.model : list[0].id); drawKey(list); $('key-state').textContent = '키를 확인했습니다. 이제 "이 기기에서 읽기"를 누르세요.';
+  } catch (e) { $('key-state').textContent = e.message; }
+  $('key-check').disabled = false;
+});
+$('key').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('key-check').click(); } });
+$('model').addEventListener('change', () => { Engine.settings.save(Engine.settings.key, $('model').value); $('ai-summary').textContent = `Gemini 설정 (${$('model').value})`; });
+$('key-clear').addEventListener('click', () => { Engine.settings.clear(); drawKey(); $('key-state').textContent = '이 브라우저에서 키를 지웠습니다.'; });
+drawKey();
+
+$('edit').addEventListener('click', async () => {
+  const s = open; if (isWeb(s)) { location.href = `edit.html?id=${s.id}`; return; }
+  $('edit').disabled = true;
+  try { const to = target(s); await Cloud.put(to.id, { ...plain(s), ...to.extra }, s.bytes); location.href = `edit.html?id=${to.id}`; }
+  catch (e) { $('song-error').textContent = Cloud.explain(e); }
+  $('edit').disabled = false;
+});
+$('rename').addEventListener('submit', async (e) => {
+  e.preventDefault(); const title = $('new-title').value.trim(); if (!title) return;
+  try { await Cloud.songs().doc(open.id).update({ title, folder: $('new-folder').value.trim() }); $('manage').open = false; } catch (err) { $('song-error').textContent = Cloud.explain(err); }
+});
+$('remove').addEventListener('click', async () => {
+  const s = open; if (job && job.id === s.id) { $('song-error').textContent = 'AI가 읽는 중입니다. 멈춘 뒤에 지워 주세요.'; return; }
+  if (!confirm(`"${s.title}"을(를) 지울까요? 되돌릴 수 없습니다.`)) return;
+  try { await Cloud.remove(s.id); localStorage.removeItem(partial(s)); location.hash = ''; } catch (e) { $('song-error').textContent = Cloud.explain(e); }
 });
 addEventListener('beforeprint', () => { printing = true; $('size').value = 9; resize(); });
 addEventListener('afterprint', () => { printing = false; resize(); });

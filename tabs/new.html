@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>새 악보 추출</title>
+<link rel="stylesheet" href="style.css?v=3">
+</head>
+<body>
+<header><a class="home" href="./">내 타브 악보</a><a href="./">목록으로</a></header>
+<main class="narrow">
+  <h1>새 악보 추출</h1>
+  <p id="notice" role="status">불러오는 중</p>
+  <section id="login" hidden><p>악보를 저장하려면 먼저 로그인해 주세요.</p><button class="main" id="in">구글로 로그인</button></section>
+  <p id="error" class="error" role="alert"></p>
+
+  <section id="source" hidden>
+    <p>추출은 이 기기의 브라우저 안에서 합니다. 영상은 어디에도 올리지 않습니다.</p>
+    <div class="card" id="by-tab">
+      <h2>유튜브 화면을 담아서 추출</h2>
+      <ol>
+        <li>다른 탭에서 유튜브 영상을 열고 화질을 1080p로 맞춘 뒤, 맨 앞에서 멈춰 둡니다. 광고가 있으면 먼저 지나가게 합니다.</li>
+        <li>아래 버튼을 누르고, 뜨는 창에서 그 유튜브 탭을 골라 공유합니다.</li>
+        <li>유튜브 탭에서 <b>F 키</b>로 전체 화면을 만들고 처음부터 끝까지 보통 빠르기로 재생합니다.</li>
+        <li>곡이 끝나면 전체 화면을 풀고 이 화면으로 돌아와 "다 담았습니다"를 누릅니다.</li>
+      </ol>
+      <label for="url">유튜브 링크 (선택, 나중에 원본을 찾아볼 때 씁니다)</label>
+      <div class="row"><input id="url" inputmode="url" autocomplete="off" placeholder="https://www.youtube.com/watch?v=…"><button class="main" id="share">유튜브 탭 공유하기</button></div>
+    </div>
+    <p id="no-tab" class="hint" hidden>이 기기의 브라우저는 다른 탭을 담을 수 없습니다. 노트북의 크롬이나 엣지에서 열거나, 아래에서 영상 파일을 넣어 주세요.</p>
+    <div class="card">
+      <h2>영상 파일로 추출</h2>
+      <p>가지고 있는 mp4나 webm 파일을 넣습니다. 재생을 기다리지 않아 더 빠릅니다.</p>
+      <label class="button file">영상 파일 고르기<input id="file" type="file" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov,.mkv"></label>
+    </div>
+  </section>
+
+  <section id="recording" hidden class="card">
+    <h2>화면을 담는 중 <span id="clock">0:00</span></h2>
+    <video id="live" muted playsinline></video>
+    <p>유튜브 탭에서 곡이 끝날 때까지 재생해 주세요. 이 화면은 닫지 마세요.</p>
+    <div class="row"><button class="main" id="done">다 담았습니다</button><button id="drop">그만두기</button></div>
+  </section>
+
+  <section id="working" hidden><progress id="bar" max="1"></progress><p id="message" role="status"></p><button id="stop" hidden>멈추기</button></section>
+
+  <section id="confirm" hidden>
+    <h2>타브 자리 확인</h2>
+    <p id="ask-region"></p>
+    <div id="stage"><canvas id="frame"></canvas><div id="box"></div></div>
+    <label>영상 위치 <input id="at" type="range" min="0.02" max="0.98" step="0.02" value="0.4"></label>
+    <form id="go">
+      <label>곡 제목 <input id="title" type="text" maxlength="200" required placeholder="예: Let Me Hear"></label>
+      <div class="row"><button class="main">이 자리로 추출</button><button type="button" id="restart">처음부터 다시</button></div>
+    </form>
+  </section>
+
+  <section id="finished" hidden class="card">
+    <h2 id="result"></h2>
+    <p id="result-note"></p>
+    <div class="row"><a class="button main" id="view">악보 보기</a><button id="more">다른 영상 추출</button></div>
+  </section>
+</main>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js" integrity="sha384-AQ3POAMqIhwS81FrUH95ekxqBZHeP5tG2JfEL3+7GuTtfRLWnrRh32UxwzM+//A9" crossorigin="anonymous"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js" integrity="sha384-TnlRYaR4JYz/lpaGuaiU61PjNberSA4vjLjtF+oRC/IkohkJqnWxw5EmDSOt1vA1" crossorigin="anonymous"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js" integrity="sha384-qn4Jh88HhJA8dplNQyGjOh9OGI4izVhrfj/qIFgaKcdgOE06pXqIKGlsCILZcLAC" crossorigin="anonymous"></script>
+<script src="cloud.js?v=3"></script>
+<script src="extract/engine.js?v=1"></script>
+<script src="new.js?v=1"></script>
+</body>
+</html>

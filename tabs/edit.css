@@ -1,0 +1,33 @@
+main { padding-bottom:300px; }
+#bars { list-style:none; margin:16px 0 0; padding:0; display:grid; grid-template-columns:repeat(auto-fill,minmax(min(410px,100%),1fr)); gap:16px; }
+#bars li { background:var(--paper); border:1px solid var(--line); border-radius:6px; padding:10px 12px; min-width:0; content-visibility:auto; contain-intrinsic-size:auto calc(var(--h, 170px) + 210px); }
+#bars li.open { border-color:var(--main); box-shadow:0 0 0 2px var(--main); }
+#bars li.bad { border-left:5px solid #c77700; }
+.head { display:flex; justify-content:space-between; gap:12px; font-size:14px; }
+.head small { color:var(--soft); font-size:14px; text-align:right; }
+.head .bad { color:#8a5200; }
+#bars img { display:block; max-width:100%; height:var(--h, 170px); object-fit:contain; object-position:left; margin:6px 0; }
+#bars svg { display:block; width:100%; height:auto; max-width:600px; cursor:pointer; touch-action:manipulation; }
+#bars .issues { margin:6px 0 0; font-size:14px; color:#8a5200; }
+svg text { font:13px "Malgun Gothic",system-ui,sans-serif; fill:var(--ink); text-anchor:middle; }
+svg .small { font-size:10px; }
+svg line, svg path { stroke:var(--ink); fill:none; }
+svg .string { stroke:#a9afb1; }
+svg .paper { fill:var(--paper); stroke:none; }
+svg .column { fill:#e3f1ef; }
+svg .cursor { fill:none; stroke:var(--main); stroke-width:2; }
+#tools { position:fixed; inset:auto 0 0; background:var(--paper); border-top:1px solid #9aa0a3; padding:8px 20px; display:flex; flex-wrap:wrap; gap:6px 18px; align-items:center; max-height:45vh; overflow:auto; z-index:2; }
+.set { display:flex; gap:4px; flex-wrap:wrap; align-items:center; }
+#tools button { padding:4px 9px; font-size:14px; min-height:34px; }
+#tools label { margin:0; font-size:14px; display:flex; gap:6px; align-items:center; }
+#tools input { font:inherit; width:74px; padding:4px 8px; border:1px solid #9aa0a3; border-radius:6px; }
+#tools button[aria-pressed=true] { background:#d5ebe8; border-color:var(--main); }
+#tools details { font-size:14px; }
+#tools details[open] { flex-basis:100%; }
+#tools details p { margin:4px 0; }
+.check { display:flex; gap:6px; align-items:center; }
+.check input { width:auto !important; }
+#jump { align-items:end; }
+#jump input { width:90px; }
+#saved { font-size:14px; color:var(--soft); }
+@media (max-width:600px) { #tools { padding:8px 10px; } #tools button { min-height:38px; } }

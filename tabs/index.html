@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>내 타브 악보</title>
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <header>
@@ -23,6 +23,7 @@
   </section>
 
   <section id="list" hidden>
+    <p class="first"><a class="button main" href="new.html">새 악보 추출</a></p>
     <div class="filters" id="filters">
       <label class="grow">찾기 <input id="find" type="search" placeholder="제목, 채널, 튜닝"></label>
       <label>폴더 <select id="folder"></select></label>
@@ -30,8 +31,8 @@
     </div>
     <ul id="songs"></ul>
     <p id="none" hidden>조건에 맞는 악보가 없습니다.</p>
-    <p id="empty" hidden>아직 올라온 악보가 없습니다. PC 프로그램에서 같은 계정으로 로그인하면 완성된 악보가 여기에 나타납니다.</p>
-    <h2>새 악보 부탁하기</h2>
+    <p id="empty" hidden>아직 악보가 없습니다. "새 악보 추출"로 이 기기에서 만들거나, PC 프로그램에서 같은 계정으로 로그인하면 여기에 나타납니다.</p>
+    <h2>PC에 추출 부탁하기</h2>
     <form id="ask">
       <label for="url">타브가 화면에 나오는 유튜브 링크</label>
       <div class="row"><input id="url" inputmode="url" autocomplete="off" placeholder="https://www.youtube.com/watch?v=…"><button>PC에 보내기</button></div>
@@ -50,19 +51,33 @@
       <button id="clean" class="main">깔끔한 악보·재생</button>
       <button id="gp">GP 파일 받기</button>
       <button id="print">인쇄</button>
+      <button id="edit" hidden>고치기</button>
       <a class="button" id="video" target="_blank" rel="noopener">원본 영상</a>
     </div>
     <p id="song-error" class="error" role="alert"></p>
+    <p id="check" hidden></p>
     <form id="read" hidden>
-      <h2>AI 판독 부탁하기</h2>
-      <p>PC에서 AI가 악보를 읽으면 깔끔한 악보, 재생, GP 파일을 쓸 수 있습니다. 구독 중인 AI의 사용량을 씁니다.</p>
+      <h2 id="read-title">AI로 읽기</h2>
+      <p id="read-why">AI가 악보를 읽으면 깔끔한 악보, 재생, GP 파일을 쓸 수 있습니다.</p>
       <p id="tuning-note" hidden></p>
       <div class="row">
         <label>튜닝 <select id="tuning" required><option value="">골라 주세요</option></select></label>
         <label>템포 <input id="tempo" type="number" min="30" max="300" required placeholder="예: 185"></label>
-        <button class="main" id="read-go">PC에 부탁하기</button>
+        <button class="main" id="here">이 기기에서 읽기</button>
+        <button type="button" id="read-go">PC에 부탁하기</button>
       </div>
       <p id="read-state" role="status"></p>
+      <progress id="read-bar" max="1" hidden></progress>
+      <button type="button" id="read-stop" hidden>멈추기</button>
+      <details id="ai"><summary id="ai-summary">Gemini 설정</summary>
+        <p>이 기기에서 읽으려면 본인의 Gemini API 키가 필요합니다. <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>에서 만들 수 있습니다. 키는 이 브라우저에만 저장하고, 로그아웃하면 지웁니다. 함께 쓰는 컴퓨터에서는 넣지 마세요.</p>
+        <div class="row">
+          <label class="grow">API 키 <input id="key" type="password" autocomplete="off" spellcheck="false"></label>
+          <button type="button" id="key-check">키 확인</button>
+        </div>
+        <div class="row" id="model-row" hidden><label>모델 <select id="model"></select></label><button type="button" id="key-clear">키 지우기</button></div>
+        <p id="key-state" role="status"></p>
+      </details>
     </form>
     <div id="player" hidden>
       <button class="main" id="play" disabled>재생</button><button id="rewind" disabled>처음으로</button>
@@ -71,12 +86,17 @@
     </div>
     <div id="sheet" hidden></div>
     <div id="score"></div>
+    <details id="manage" hidden><summary>제목·폴더·튜닝·템포 바꾸기, 지우기</summary>
+      <form id="rename" class="row"><label class="grow">제목 <input id="new-title" type="text" maxlength="200" required></label><label>폴더 <input id="new-folder" type="text" maxlength="60" placeholder="없음"></label><button>저장</button></form>
+      <p><button id="remove" class="bad">이 악보 지우기</button></p>
+    </details>
   </section>
 </main>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js" integrity="sha384-AQ3POAMqIhwS81FrUH95ekxqBZHeP5tG2JfEL3+7GuTtfRLWnrRh32UxwzM+//A9" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js" integrity="sha384-TnlRYaR4JYz/lpaGuaiU61PjNberSA4vjLjtF+oRC/IkohkJqnWxw5EmDSOt1vA1" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js" integrity="sha384-qn4Jh88HhJA8dplNQyGjOh9OGI4izVhrfj/qIFgaKcdgOE06pXqIKGlsCILZcLAC" crossorigin="anonymous"></script>
-<script src="cloud.js?v=2"></script>
-<script src="app.js?v=2"></script>
+<script src="cloud.js?v=3"></script>
+<script src="extract/engine.js?v=1"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>
